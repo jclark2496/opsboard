@@ -1,10 +1,21 @@
-# Opsboard
+<h1 id="opsboard">
+  <picture>
+    <source media="(max-width: 650px) and (prefers-color-scheme: dark)" srcset="docs/readme/cover-mobile-dark.jpg">
+    <source media="(max-width: 650px)" srcset="docs/readme/cover-mobile-light.jpg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/cover-dark.jpg">
+    <img src="docs/readme/cover-light.jpg" alt="Opsboard: one dashboard that shows which of your sites are down and which releases failed, beside the sample Overview with machine cards and the Worth a look queue">
+  </picture>
+</h1>
 
-See which machines, sites, deployments, and agents need attention on one dashboard. Open an app to trace a failed check to its host, its dependencies, and the steps you recorded for fixing it.
+**Opsboard is a dashboard for the machines and websites you run.** See which machines, sites, deployments, and agents need attention on one board.
 
-**[Run the demo locally](#quickstart)** · [Explore the sample config](switchboard.config.example.json) · [Configure your own board](#config)
+Open an app to trace a failed check to its host, its dependencies, and the steps you recorded for fixing it. A separate collector gathers the readings and writes a status file, so the board itself is a static site that needs no SSH access or GitHub token to open.
 
-![Opsboard’s demo Overview showing machine cards, app health, follow-ups, and the Worth a look queue](docs/screenshots/overview-demo.png)
+| Stage | Runs on | Tested | License |
+| --- | --- | --- | --- |
+| Demo, with sample machines and sites | Node.js 18+, no package dependencies; GitHub Pages or any static host | 13 tests, plus scrub and redline checks in CI | MIT |
+
+**[Try the live demo](https://jclark2496.github.io/opsboard/)** · [Run it locally](#quickstart) · [Configure your own board](docs/reference.md#config) · [Build note on forkthis](https://forkthis.ai/opsboard/)
 
 <a id="features"></a>
 
@@ -29,6 +40,22 @@ See which machines, sites, deployments, and agents need attention on one dashboa
 - Add machines, apps, repositories, and agents in **Settings**. Test connections, review changes, validate the draft, and copy or download the JSON. The local development server can also save it to disk.
 - Serve the board as a static site with scheduled status updates. The responsive layout includes high-contrast light and dark themes. It follows your operating system until you choose a theme in the browser.
 
+<a id="screenshots"></a>
+
+## See it
+
+![Opsboard’s demo Overview showing machine cards, app health, follow-ups, and the Worth a look queue](docs/screenshots/overview-demo.png)
+
+Select a screenshot to open the full image.
+
+| Settings | Empty board |
+| --- | --- |
+| [![Configuration editor](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Overview before adding inventory](docs/screenshots/empty.png)](docs/screenshots/empty.png) |
+
+| Agent reporting tree | Phone overview |
+| --- | --- |
+| [![Agent reporting relationships](docs/screenshots/agents.png)](docs/screenshots/agents.png) | [<img src="docs/screenshots/phone.png" alt="Overview on a phone" width="180">](docs/screenshots/phone.png) |
+
 <a id="quick-start"></a>
 
 ## Quickstart
@@ -43,89 +70,7 @@ npm run dev
 
 Open [localhost:4173](http://localhost:4173). The **Your Ops** sample board opens with **Worth a look**, machine cards, and apps already populated. Open an app to see its website and deploy checks side by side. Turn off demo data from the Overview notice or in Settings to see the empty board in a fresh checkout.
 
-## One design decision
-
-**Checks run in a collector, and the board reads the results.** Opening the static dashboard does not require SSH access or a GitHub token. Each observation carries a timestamp and expiry. When the collector stops reporting, an old success becomes stale, a missing reading shows as unknown, and a recorded failure stays visible.
-
-## Config
-
-Start from the [example config](switchboard.config.example.json) or add your first target in **Settings**. Save the result as `switchboard.config.json` in the repo root. That file is gitignored. Set `board.demo` to `false` to use your inventory in a build. The collector and build both validate the file against the [schema](schema/switchboard.schema.json).
-
-| Configure | Fields |
-| --- | --- |
-| Board identity | `board.name` for the page title and default footer, `board.wordmark` for the rail, `board.tagline` for the overview, `board.timezone` for timestamps. |
-| Appearance and access | `theme.mode` accepts `system`, `light`, or `dark`. A saved browser preference takes precedence. Set `board.auth` to `gate` when an external sign-in gate protects the site. |
-| Infrastructure and apps | `machines[]` records hosts, SSH users, locations, and checks. `apps[]` connects a site to its health URL, host, dependencies, and troubleshooting steps. |
-| Deploys and agents | `repos[]` records repositories, branches, workflows, and token variable names. `agents[]` sets roles, `reportsTo`, heartbeat checks, and portraits (`robot-1` through `robot-6`). |
-| Inventory and notes | `network.places[]` maps nodes by place. `devices.groups[]` holds device inventory. Use `runbooks`, `access`, `knowledge`, `backlog`, `followups`, `notices`, `recovery`, and `automations` for reference material. |
-
-A check has an adapter, options, and an optional attention flag, for example `{ "adapter": "http", "attention": true, "options": { "maxAge": "2h" } }`. Set `attention: false` to omit that check from **Worth a look**.
-
-**Save to file** validates and downloads the draft and saves a browser copy. The default localhost server also writes it to the repo. On a static host, move the download into your build environment yourself. For a guided setup, use the [fleet setup prompt](SETUP_PROMPT.md).
-
-## Adapters
-
-| Adapter | Evidence it collects |
-| --- | --- |
-| `http` | GET the health URL. HTTP 200 is the default success code. Set `options.expect` for a different list of expected codes. The check distinguishes sign-in (401/403), redirects, timeouts, and failures. |
-| `github-actions` | Read recent workflow runs, optionally filtered by branch and workflow in the check options, and report the latest matching release run. |
-| `heartbeat` | Read a timestamped report from a file or URL. An explicit `ok: false` fails the check. A report older than `maxAge` is stale. |
-| `ssh-uptime` | Read Linux `/proc/uptime` as the configured user. The collector pins the host key, removes its temporary key files after the check, and records a short error category. |
-| `json` | Fetch an endpoint and compare a dotted path such as `$.a.b[0]` with `okValue`. An optional request header comes from an environment variable. |
-| `static` | Display a configured state and label for a target with no live check. Its default expiry is 720 hours. |
-
-The collector processes up to four targets at a time and writes `status/status.json`. A thrown check becomes `unknown` while collection continues. The available states are `ok`, `warn`, `fail`, `stale`, `unknown`, `auth`, `running`, and `redirect`. Each module implements `id`, `kinds`, `schema`, `env`, `check(target, options, ctx)`, and `demo()`. The CLI supplies a context with `fetch`, `env`, `now`, `timeoutMs`, and `readFile` for heartbeat files. The SSH adapter also accepts an injected `ctx.exec` for tests. [Adapter implementations](adapters/) · [Collector](src/collector/runner.mjs)
-
-### Heartbeat reporter
-
-On a reporting host, point the reporter at your private receiver and supply its token from the environment.
-
-```bash
-OPSBOARD_HEARTBEAT_URL=https://ops.example.com/api/heartbeat \
-OPSBOARD_HEARTBEAT_ID=acme-vps-1 \
-OPSBOARD_HEARTBEAT_TOKEN="$HEARTBEAT_TOKEN_ACME_VPS_1" \
-node reporter/heartbeat.mjs
-```
-
-The reporter sends `id`, `observedAt`, `ok`, and `metrics` in a bearer-authenticated POST. The local dev server accepts `/api/heartbeat` and saves `heartbeats/<id>.json` when the token matches `HEARTBEAT_TOKEN_<ID>` (uppercase, hyphens replaced with underscores) or `OPSBOARD_HEARTBEAT_TOKEN`. GitHub Pages requires a separate receiver. [Shell reporter](reporter/heartbeat.sh) · [PowerShell reporter](reporter/heartbeat.ps1) · [systemd timer](reporter/opsboard-heartbeat.timer)
-
-The Settings **Test** button uses `/api/test` on localhost with the development server running. On static hosting it can probe a public HTTP endpoint that permits browser requests or check a public GitHub repository’s visibility. SSH checks and file-based heartbeats require a collector.
-
-## Deploy on GitHub Pages
-
-1. Enable GitHub Pages in your fork’s repository settings and choose **GitHub Actions** as the source.
-2. To supply real inventory, set the optional `OPSBOARD_CONFIG` secret to the full config JSON. The workflow writes it into the build environment. The **built site includes the configuration and collected status**. Protect the site before using real inventory.
-3. The job exposes `GITHUB_TOKEN` and `SSH_KNOWN_HOSTS` to the collector. Map any additional adapter variables, such as `SSH_KEY_*` and `HEARTBEAT_TOKEN_*`, from Actions secrets into the workflow’s `env` block.
-4. Push to `main` or dispatch the workflow manually. It collects, builds, and deploys. It also refreshes on an hourly schedule at minute 17. Pull requests build and upload the artifact without deploying it. [Pages workflow](.github/workflows/pages.yml)
-
-### Any other static host
-
-```bash
-npm run collect
-npm run build
-```
-
-Schedule these commands where the collector can reach your targets. Publish `dist/` after each build. It includes `status.json` and uses relative paths, so it also works under a project path such as `/opsboard/`. With the sample configuration the site stays in demo mode.
-
-## Security
-
-- Treat every field in the published board as visible to its readers, including hostnames, runbooks, and URLs. Put a real inventory behind your host’s access controls, Cloudflare Access, or oauth2-proxy. The `board.auth` setting documents an existing gate. Overview warns when a populated board has it set to `none`.
-- Keep actual credentials in the collector environment. The config only names variables such as `tokenEnv`, `keyEnv`, `knownHostsEnv`, and `headerEnv`. The Settings preview shows variable names and masks string values in fields named for secrets, such as `password` or `token`. Validation rejects common secret fields and token formats. Use a token with workflow run read access scoped to the intended repositories.
-- Keep SSH checks, private admin URLs, and heartbeat receivers on a private network such as Tailscale or WireGuard. A hosted runner needs its own network access. Keep private keys, tokens, and SSH files out of the repository.
-
-## Screenshots
-
-Select a screenshot to open the full image.
-
-| Settings | Empty board |
-| --- | --- |
-| [![Configuration editor](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Overview before adding inventory](docs/screenshots/empty.png)](docs/screenshots/empty.png) |
-
-| Agent reporting tree | Phone overview |
-| --- | --- |
-| [![Agent reporting relationships](docs/screenshots/agents.png)](docs/screenshots/agents.png) | [<img src="docs/screenshots/phone.png" alt="Overview on a phone" width="180">](docs/screenshots/phone.png) |
-
-## Project details
+<a id="project-details"></a>
 
 ### Checks in this repo
 
@@ -138,10 +83,44 @@ npm run redlines
 
 The tests cover validation, adapters, freshness, attention ordering, rendering, and scrubbing. The scrub check scans the working tree and Git history. The redline check scans the built site. [CI workflow](.github/workflows/ci.yml)
 
-[![CI](https://github.com/jclark2496/opsboard/actions/workflows/ci.yml/badge.svg)](https://github.com/jclark2496/opsboard/actions/workflows/ci.yml)
+<a id="adapters"></a>
+<a id="security"></a>
 
-### Later
+## How it’s built
 
-The current release covers a single board and delegates sign-in to the host. Alerting, built-in accounts, Docker packaging, a first-run wizard, an adapter marketplace, an accent picker, a visual map editor, translations, and server-side config writes on static hosts are outside this version.
+- **Collector.** `npm run collect` processes up to four targets at a time and writes `status/status.json`. A thrown check becomes `unknown` while collection continues. [Collector](src/collector/runner.mjs)
+- **Adapters.** One module per kind of evidence: `http` (a health URL and its status code), `github-actions` (the latest matching release run), `heartbeat` (a timestamped report from a file or URL), `ssh-uptime` (Linux `/proc/uptime` with a pinned host key), `json` (a dotted path compared with `okValue`), and `static` (a configured state with no live check). The [reference](docs/reference.md#adapters) lists what each collects and the module interface. [Adapter implementations](adapters/)
+- **Freshness.** Each observation carries a timestamp and expiry, and the board works out ok, warn, fail, stale, unknown, auth, running, or redirect from it. [Status and freshness logic](src/web/js/model.js)
+- **Build.** `npm run build` writes a static site to `dist/` with relative paths, so it works under a project path such as `/opsboard/`. The [Pages workflow](.github/workflows/pages.yml) collects, builds, and deploys on push and every hour.
+- **Heartbeat reporters.** Node, shell, and PowerShell reporters send a bearer-authenticated POST with `id`, `observedAt`, `ok`, and `metrics`. [Reporters](reporter/)
+- **Secrets stay in the collector environment.** The config only names variables such as `tokenEnv`, `keyEnv`, `knownHostsEnv`, and `headerEnv`. The Settings preview shows variable names and masks string values in fields named for secrets, such as `password` or `token`. Validation rejects common secret fields and token formats. Use a token with workflow run read access scoped to the intended repositories. Keep private keys, tokens, and SSH files out of the repository.
 
-[Status and freshness logic](src/web/js/model.js) · [MIT license](LICENSE)
+## One design decision
+
+**Checks run in a collector, and the board reads the results.** Opening the static dashboard does not require SSH access or a GitHub token. Each observation carries a timestamp and expiry. When the collector stops reporting, an old success becomes stale, a missing reading shows as unknown, and a recorded failure stays visible.
+
+<a id="config"></a>
+<a id="deploy-on-github-pages"></a>
+
+## Make it yours
+
+- **Your inventory.** Start from the [example config](switchboard.config.example.json) or add your first target in **Settings**, and save the result as `switchboard.config.json` in the repo root (it is gitignored). Set `board.demo` to `false` to use your inventory in a build. The collector and build both validate it against the [schema](schema/switchboard.schema.json). Every field is in the [config reference](docs/reference.md#config).
+- **A guided setup.** The [fleet setup prompt](SETUP_PROMPT.md) walks an assistant through building the config with you.
+- **Heartbeats from your hosts.** Point the reporter at a private receiver with its token in the environment. See [Heartbeat reporter](docs/reference.md#heartbeat-reporter).
+- **Hosting.** Enable GitHub Pages with **GitHub Actions** as the source and, for real inventory, set the `OPSBOARD_CONFIG` secret. Or run `npm run collect` and `npm run build` on a schedule and publish `dist/`. Both are in [Deploy on GitHub Pages](docs/reference.md#deploy-on-github-pages).
+
+<a id="later"></a>
+
+## Known limits
+
+- **The published board shows everything in it.** Treat every field as visible to its readers, including hostnames, runbooks, and URLs; a Pages build includes the configuration and collected status. Put a real inventory behind your host’s access controls, Cloudflare Access, or oauth2-proxy. The `board.auth` setting documents an existing gate, and Overview warns when a populated board has it set to `none`.
+- **Private checks need a private collector.** Keep SSH checks, private admin URLs, and heartbeat receivers on a private network such as Tailscale or WireGuard. A hosted runner needs its own network access. GitHub Pages cannot receive heartbeats or write the config back.
+- **One board, sign-in delegated to the host.** Alerting, built-in accounts, Docker packaging, a first-run wizard, an adapter marketplace, an accent picker, a visual map editor, translations, and server-side config writes on static hosts are outside this version.
+
+## Credits and license
+
+[MIT License](LICENSE).
+
+---
+
+<p><img src="docs/readme/fork.svg" width="18" height="18" alt=""> <b>Part of <a href="https://forkthis.ai/">forkthis</a></b> · projects and proofs of concept · <a href="https://forkthis.ai/opsboard/">Opsboard’s build note</a></p>
