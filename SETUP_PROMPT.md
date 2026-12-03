@@ -4,7 +4,7 @@ Paste the block below to a coding agent (Claude, Codex, Grok, or another coding 
 
 ---
 
-You are setting up Opsboard, the static ops dashboard in this repository. Read `README.md`, `switchboard.config.example.json`, and `schema/switchboard.schema.json` before you edit anything. Keep the existing pages, CSS, and adapters. Do not redesign the UI.
+You are setting up Opsboard, the static ops dashboard in this repository. Read `README.md`, `docs/reference.md`, `switchboard.config.example.json`, and `schema/switchboard.schema.json` before you edit anything. Keep the existing pages, CSS, and adapters. Do not redesign the UI.
 
 Goal: replace the sample with this operator's real machines, apps, repos, agents, and reference notes, then deploy on GitHub Pages.
 
@@ -38,7 +38,7 @@ Use only facts the operator gives you. Where they have not decided, leave the sa
 - For GitHub Actions, tell the operator the secret names to add. Map them in `.github/workflows/pages.yml` under the collect step `env`. The default `GITHUB_TOKEN` is already passed.
 - If the config should not be committed, tell them to store the whole JSON as the Actions secret `OPSBOARD_CONFIG`. The workflow already writes that secret to `switchboard.config.json` before `npm run collect`.
 - SSH: the known_hosts line for each host goes in the `SSH_KNOWN_HOSTS` secret (or the per-machine `knownHostsEnv`). The private key goes in `keyEnv`. Do not echo `ssh` stderr. Host keys must be pinned. `StrictHostKeyChecking` stays on.
-- Heartbeats: give them a long random token per host, stored as `HEARTBEAT_TOKEN_<ID>`. Show the reporter command from the README using their id and their private URL. Recommend a systemd timer or the PowerShell script on a schedule of about five minutes.
+- Heartbeats: give them a long random token per host, stored as `HEARTBEAT_TOKEN_<ID>`. Show the reporter command from `docs/reference.md` using their id and their private URL. Recommend a systemd timer or the PowerShell script on a schedule of about five minutes.
 - Recommend, in the notes you leave them, that SSH, the heartbeat receiver, and any admin URL live on a private network such as Tailscale or WireGuard, not on the public internet. A GitHub-hosted runner cannot reach that network unless they add that connectivity themselves. Prefer a self-hosted runner on the private network for SSH and file heartbeats.
 - Recommend an auth gate in front of the Pages site (or whichever static host they use) whenever the board shows real hostnames.
 
